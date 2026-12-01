@@ -1,0 +1,52 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRightIcon, ArrowUpTrayIcon, BeakerIcon, CalendarDaysIcon, ChartBarIcon, CheckCircleIcon, DocumentTextIcon, HeartIcon, PlusIcon, ShieldCheckIcon, SparklesIcon } from '@heroicons/react/24/outline';
+import { useApp } from '../../application/store.ts';
+import { formatDate, latestMetrics, metricKey, metricSeries, rangeStatus } from '../../domain/health.ts';
+import { EmptyState, ExportButton, Loading, SectionTitle, StatusBadge } from '../components/ui.tsx';
+import { TrendChart } from '../components/TrendChart.tsx';
+import { ReportTable } from '../components/ReportTable.tsx';
+
+export default function Dashboard() {
+  const { reports, loading, account, mode } = useApp();
+  const [selectedMetric, setSelectedMetric] = useState('');
+  const metrics = latestMetrics(reports);
+  const metric = metrics.find(item => metricKey(item) === selectedMetric) ?? metrics.find(item => item.name === 'Hemoglobin') ?? metrics[0];
+  const inRange = metrics.filter(item => rangeStatus(item) === 'in-range').length;
+  const noReference = metrics.filter(item => rangeStatus(item) === 'unknown').length;
+  const flagged = metrics.filter(item => ['high', 'low'].includes(rangeStatus(item)));
+  const chartPoints = metric ? metricSeries(reports, metricKey(metric)) : [];
+  const name = mode === 'demo' ? 'Ava' : account?.name.split(' ')[0] || 'there';
+  if (loading && !reports.length) return <Loading />;
+  return <>
+    <div className="mb-7 flex flex-wrap items-center justify-between gap-4"><div><p className="mb-1.5 text-xs text-muted">YOUR WELLNESS, CONNECTED</p><h1 className="page-title">Your health, at a glance<span className="text-brand-500">.</span></h1><p className="mt-2 text-sm text-muted">Welcome back, {name}. Here&apos;s the bigger picture.</p></div><div className="flex gap-3"><ExportButton reports={reports} /><Link to="/upload" className="btn btn-primary"><PlusIcon className="h-4 w-4" />Add report</Link></div></div>
+    <section className="health-hero">
+      <div className="relative z-10 max-w-md"><span className="hero-eyebrow"><span className="h-1.5 w-1.5 rounded-full bg-brand-500" />A LITTLE KNOWLEDGE. A LOT OF PEACE OF MIND.</span><h2 className="mt-4 text-[29px] font-medium leading-[1.25] tracking-[-1px] sm:text-[34px]">A clearer picture.<br /><span className="text-brand-600">A healthier you.</span></h2><p className="mt-3 max-w-[330px] text-xs leading-[1.85] text-[#6d8479]">All your medical reports, vitals, and health trends.<br className="hidden sm:block" /> Together in one thoughtful space.</p><Link to="/trends" className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-brand-700">Explore your health journey <ArrowRightIcon className="h-3.5 w-3.5" /></Link></div>
+      <div className="hero-art" aria-hidden="true"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="orbit orbit-three" /><div className="hero-leaf leaf-one" /><div className="hero-leaf leaf-two" /><div className="hero-leaf leaf-three" /><div className="float-pill pill-top"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#fceee9] text-[#ce8e7c]"><HeartIcon className="h-4 w-4" /></span><span>Your health comes first</span><span className="h-1.5 w-1.5 rounded-full bg-brand-500" /></div><div className="health-card"><span className="text-[9px] font-medium tracking-[2px] text-[#8ca99a]">A LITTLE MORE BALANCE</span><div className="my-4 flex justify-center"><span className="hero-heart"><HeartIcon className="h-12 w-12" strokeWidth="1.2" /></span></div><svg viewBox="0 0 180 38" className="w-full"><path d="M0 22H30L39 17L48 25L60 5L75 35L87 14L97 22H180" fill="none" stroke="#77ab91" strokeWidth="1.7" /></svg><span className="mt-3 block text-[10px] text-[#6e8f7a]">One day. One step. One healthier you.</span></div><div className="float-pill pill-bottom"><ShieldCheckIcon className="h-6 w-6 text-brand-500" /><div><span className="block text-[10px] font-semibold">Private. Personal. Yours.</span><span className="block text-[9px] text-muted">Built around your peace of mind</span></div></div><span className="hero-plus plus-one">+</span><span className="hero-plus plus-two">+</span></div>
+    </section>
+    <p className="mb-5 text-xs text-muted">{noReference} latest numeric {noReference === 1 ? 'result has' : 'results have'} no reference limits and cannot be classified. Qualitative results are not interpreted.</p>
+    {!reports.length ? <div className="mt-6"><EmptyState /></div> : <>
+      <section className="my-6 grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-5" aria-label="Health overview statistics">
+        {[
+          { title: 'Total reports', value: reports.length, icon: DocumentTextIcon, foot: 'Your history, in one place', color: 'bg-[#edf4f1] text-[#508b76]', accent: 'All time' },
+          { title: 'Vitals tracked', value: metrics.length, icon: HeartIcon, foot: 'Unique tests & units', color: 'bg-[#eef0fa] text-[#888fc0]', accent: 'Connected' },
+          { title: 'Within reference', value: inRange, icon: CheckCircleIcon, foot: 'Based on latest test results', color: 'bg-[#eff7ed] text-[#7d9d65]', accent: 'In range' },
+          { title: 'Worth a closer look', value: flagged.length, icon: BeakerIcon, foot: 'Discuss with your clinician', color: 'bg-[#fcf2e7] text-[#c39b61]', accent: 'Latest results' },
+        ].map(stat => <div key={stat.title} className="panel stat-card"><div className="flex items-center justify-between gap-2"><p className="text-[11px] text-muted">{stat.title}</p><span className={`rounded-lg p-2 ${stat.color}`}><stat.icon className="h-[17px] w-[17px]" /></span></div><div className="mb-3 mt-2 flex items-center gap-2.5"><span className="text-[30px] font-semibold leading-none tracking-tight">{stat.value}</span><span className={`stat-tag ${stat.title === 'Worth a closer look' ? 'bg-[#fdf4e9] text-[#ad8a50]' : 'bg-[#f0f6f2] text-[#73907c]'}`}>{stat.accent}</span></div><p className="text-[10px] text-[#92a098]">{stat.foot}</p></div>)}
+      </section>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(280px,1fr)]">
+        <section className="panel p-5 sm:p-6">
+          <SectionTitle title="Your vitals over time" subtitle="Small changes. A bigger perspective." action={<Link to="/trends" className="text-link">View trends <ArrowRightIcon className="h-3 w-3" /></Link>} />
+          {metric && <><div className="mb-5 flex flex-wrap items-center justify-between gap-2"><select className="chart-select" aria-label="Chart vital" value={metricKey(metric)} onChange={event => setSelectedMetric(event.target.value)}>{metrics.map(item => <option key={metricKey(item)} value={metricKey(item)}>{item.name} ({item.unit})</option>)}</select><span className="inline-flex items-center gap-1.5 text-[10px] text-muted"><span className="h-1.5 w-1.5 rounded-full bg-brand-500" />Recorded results</span></div><TrendChart points={chartPoints} name={metric.name} unit={metric.unit} /></>}
+          <div className="mt-2 flex items-center gap-2 border-t border-[#f0f3f1] pt-4 text-[10px] text-[#8c9992]"><CalendarDaysIcon className="h-3.5 w-3.5" />Showing all recorded results. Reference ranges vary by laboratory.</div>
+        </section>
+        <section className="panel p-5 sm:p-6"><SectionTitle title="Latest vitals" subtitle="Your most recent recorded values" action={<span className="rounded-full bg-brand-50 p-1.5 text-brand-500"><HeartIcon className="h-4 w-4" /></span>} /><div className="divide-y divide-[#f0f3f1]">{[...metrics.filter(m => ['Hemoglobin', 'Fasting glucose', 'Total cholesterol', 'Vitamin D'].includes(m.name)), ...metrics.filter(m => !['Hemoglobin', 'Fasting glucose', 'Total cholesterol', 'Vitamin D'].includes(m.name))].slice(0, 4).map(item => <Link key={metricKey(item)} to={`/trends?metric=${encodeURIComponent(metricKey(item))}`} className="vital-row group"><div><p className="text-xs font-medium group-hover:text-brand-600">{item.name}</p><p className="mt-1.5 text-[10px] text-muted">Ref: {item.referenceLow ?? '—'} - {item.referenceHigh ?? '—'} {item.unit}</p></div><div className="text-right"><p className="mb-1.5 text-base font-semibold">{item.value}<span className="ml-1 text-[9px] font-normal text-muted">{item.unit}</span></p><StatusBadge status={rangeStatus(item)} /></div></Link>)}</div><Link to="/trends" className="mt-3 flex items-center justify-center gap-2 rounded-lg bg-[#f6f9f7] py-3 text-[11px] font-medium text-brand-600">See all vitals <ArrowRightIcon className="h-3 w-3" /></Link></section>
+      </div>
+      <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(280px,1fr)]">
+        <section className="panel min-w-0 overflow-hidden"><div className="px-5 pt-5 sm:px-6"><SectionTitle title="Recent reports" subtitle={`Last added ${formatDate([...reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0].createdAt.slice(0, 10))}`} action={<Link to="/reports" className="text-link">View all <ArrowRightIcon className="h-3 w-3" /></Link>} /></div><ReportTable reports={reports.slice(0, 3)} /></section>
+        <section className="quick-add"><div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl border border-dashed border-[#b8cec1] bg-white/70 text-brand-600"><ArrowUpTrayIcon className="h-5 w-5" /></div><h2 className="text-lg font-semibold">Another report?<br />Let&apos;s connect the dots.</h2><p className="mb-5 mt-3 max-w-xs text-xs leading-6 text-[#7a8d80]">Upload or snap a photo. We&apos;ll help turn the details into a clearer health story.</p><Link to="/upload" className="btn btn-secondary w-full justify-center bg-white"><PlusIcon className="h-4 w-4" />Add a new report</Link><p className="mt-3 flex items-center justify-center gap-1 text-[9px] text-[#8b9b8e]"><ShieldCheckIcon className="h-3 w-3" />Images are read on your device, never stored.</p></section>
+      </div>
+      <div className="mt-5 flex items-start gap-3 rounded-xl bg-[#eff4f1] px-5 py-4"><SparklesIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /><p className="text-[11px] leading-5 text-[#788b7d]"><strong className="font-medium text-[#526e5d]">A note on your numbers.</strong> Results are compared only with the reference ranges saved in your reports. They aren&apos;t a diagnosis. Your clinician can help put them in context.</p><ChartBarIcon className="ml-auto hidden h-5 w-5 shrink-0 text-[#9ab09f] sm:block" /></div>
+    </>}
+  </>;
+}
